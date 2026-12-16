@@ -1,0 +1,180 @@
+---
+title: "Option 1: Analyzing City of Sf Spending and Revenue"
+author: "Danielle Chavez"
+format:
+  html:
+    embed-resources: true
+editor: visual
+---
+
+## Introduction
+
+For my final project for DATA 014, I chose option 1, which was to select a dataset related to a topic that interest me. I chose to analyze the City of San Francisco dataset of their spending and revenue from 1999 through 2027. Since the 2027 fiscal year has barely begun, then we will filter out that year throughout the project.
+
+In this project, I will explore the City of San Francisco's spending and revenue data to investigate trends over time, compare spending and revenue trends, and identify variables associated with the San Francisco City's revenue.
+
+The question I will investigate include:
+
+1.  How has the City of San Francisco's total spending changed from 1999 to 2026?
+2.  How has the City of San Francisco's total spending changed from 1999 to 2026?
+3.  How has the relationship between spending and revenue changed over time?
+4.  How do fiscal year, organization group, and fund type relate to annual revenue?
+
+## Loading City of Sf Data Set
+
+First we will load the City of San Francisco Spending and Revenue data set.
+
+```{r, warning=FALSE, message=FALSE}
+library(tidyverse)
+library(factoextra)
+library(cluster)
+library(caret)
+library(rattle)
+library(magrittr)
+spend_rev <- read_csv("SpendRev.csv")
+head(spend_rev)
+```
+
+## The Investigation and Analysis
+
+We will investigate the spending and revenue trends from 1999 to 2026.
+
+## Spending Trends
+
+How has the City of San Francisco's total spending changed from 1999 to 2026?
+
+We will first filter the data to Spending.
+
+```{r}
+spending <- spend_rev |>
+  filter(`Revenue or Spending` == "Spending") #backticks because of spaces 
+head(spending)
+```
+
+With this data frame we will group by the fiscal year and create a new column called total spending to sum the amount of spending for each fiscal year.
+
+```{r}
+spending_year <- spending |>
+  group_by(`Fiscal Year`) |>
+  filter(`Fiscal Year` <= 2026) |>
+  summarize(Total_Spending = sum(Amount))
+spending_year
+```
+
+The last step for visualization, we will create a line plot to show and interpret the spending over time.
+
+```{r}
+ggplot(spending_year, aes(x = `Fiscal Year`, y = Total_Spending)) +
+  geom_line() +
+  labs(
+    title = "City of San Francisco Spending Over Time",
+    x = "Fiscal Year",
+    y = "Total Spending"
+  )
+```
+
+From 1999 to 2026, the City of San Francisco's total spending has generally increased. Although there are some years where spending decreases slightly, the overall trend shows a steady increase in spending over time.
+
+## Revenue Trends
+
+How has the City of San Francisco's total revenue changed from 1999 to 2026?
+
+Similar to the Spending we will create a data frame with filtering by Revenue.
+
+```{r}
+revenue <- spend_rev |>
+  filter(`Revenue or Spending` == "Revenue") 
+head(revenue)
+```
+
+With this data frame we will group by `Fiscal Year` and sum the total amount for each year.
+
+```{r}
+revenue_year <- revenue |>
+  group_by(`Fiscal Year`) |>
+  filter(`Fiscal Year` <= 2026) |>
+  summarize(Total_Revenue = sum(Amount))
+revenue_year
+```
+
+With the data frame we can now plot the `Total Revenue`, to see the trend of the revenue over time.
+
+```{r}
+ggplot(revenue_year, aes(x = `Fiscal Year`, y = Total_Revenue)) +
+  geom_line() +
+  labs(
+    title = "City of San Francisco Revenue Over Time",
+    x = "Fiscal Year",
+    y = "Total Revenue"
+  )
+```
+
+Similar to spending, total revenue has generally increased from 1999 to 2026. However, unlike spending, revenue has more noticeable spikes up and down, with some years experiencing higher revenue and other years experiencing decreases. These changes are more apparent in the revenue line graph.
+
+## Relationship between Spending and Revenue
+
+How has the relationship between spending and revenue changed over time?
+
+```{r}
+spending_revenue <- spend_rev |>
+  group_by(`Fiscal Year`) |>
+  summarize(
+    Total_Spending = sum(Amount[`Revenue or Spending` == "Spending"]),
+    Total_Revenue = sum(Amount[`Revenue or Spending` == "Revenue"])
+  ) |>
+  filter(`Fiscal Year` <= 2026)
+spending_revenue
+```
+
+```{r}
+ggplot(spending_revenue, aes(x = `Fiscal Year`)) +
+  geom_line(aes(y = Total_Spending, color = "Spending")) +
+  geom_line(aes(y = Total_Revenue, color = "Revenue")) +
+  labs(
+    title = "San Francisco Spending and Revenue Over Time",
+    x = "Fiscal Year",
+    y = "Total Amount",
+    color = "Key"
+  )
+```
+
+When comparing the two trend lines, we can see that revenue has generally been above or close to spending since around 2005. Before 2005, there were more noticeable differences between spending and revenue.
+
+## Variables associated with the City of San Francisco's revenue
+
+How do fiscal year, organization group, and fund type relate to annual revenue?
+
+First, we will create a data frame filtering by `Revenue` and we will group by `Fiscal Year`, `Organization Group` and `Fund Type`. We will create a new column called `Total Revenue` with the sum of the total revenue for each `Fiscal Year` with each `Fund Type` for each `Organization Group`.
+
+```{r}
+revenue_groups <- spend_rev |>
+  filter(`Revenue or Spending` == "Revenue") |>
+  filter(`Fiscal Year` <= 2026) |>
+  group_by(`Fiscal Year`, `Organization Group`, `Fund Type`) |>
+  summarize(
+    Total_Revenue = sum(Amount)
+  )
+head(revenue_groups)
+```
+
+We will now fit a linear model with the prediction as `Total_Revenue` and with `Fiscal Year` and `Organization Group`.
+
+```{r}
+revenue_org_lm=lm(Total_Revenue~`Fiscal Year`+`Organization Group`, data = revenue_groups)
+summary(revenue_org_lm)
+```
+
+From our summary , we can see `Fiscal Year`, `Organization Group`: Culture & Recreation, `Organization Group`: Public Protection, `Organization Group`: Public Works, Transportation & Commerce are all that are significant predictors of `Total_Revenue`.
+
+The organization group linear model has an $R^2$ of 0.07333, which means the organization groups only explain a small proportion of the variance.
+
+Now we will fit a linear model with fund type as one of the predictors instead of organization group.
+
+```{r}
+revenue_fund_lm=lm(Total_Revenue~`Fiscal Year`+`Fund Type`, data = revenue_groups)
+summary(revenue_fund_lm)
+```
+
+From our summary, we can see `Fiscal Year`, `Fund Type`: Enterprise Funds, `Fund Type`: General Fund, `Fund Type`: General Hospital Medical Center Funds, `Fund Type`: MTA Municipal Railway Funds, `Fund Type`: Other Employee Benefit Trust Funds, `Fund Type`: Pension Trust Funds, `Fund Type`: Pension, Other Employee and Ot, `Fund Type`: PUC Water Department Funds, and `Fund Type`: SF International Airport Funds are significant predictors of `Total_Revenue`.
+
+The fund type linear model has an $R^2$ of 0.3695, which means the organization groups explain a moderate proportion of the variance. However the fund linear model explains a larger proportion than the organization group model.
